@@ -208,6 +208,14 @@
   .edit-banner { margin: 0 0 14px; padding: 10px 12px; border-radius: 10px; background: var(--accent-wash); border: 1px solid var(--accent); color: var(--ink); font-size: 13.5px; line-height: 1.45; }
   .edit-banner .linklike { background: none; border: 0; padding: 0; margin: 0; font: inherit; font-weight: 700; color: var(--accent-deep); text-decoration: underline; cursor: pointer; }
   .edit-banner .linklike:hover { color: var(--ink); }
+  /* a costing already saved against the order number being typed */
+  .prior-cost { margin-top: 10px; padding: 11px 13px; border-radius: 10px; background: var(--accent-wash); border: 1px solid var(--accent); font-size: 13px; color: var(--ink); line-height: 1.5; }
+  .prior-cost .pc-h { font-weight: 800; color: var(--accent-deep); }
+  .prior-cost .pc-spec { color: var(--body); }
+  .prior-cost .pc-line { display: flex; justify-content: space-between; gap: 10px; padding: 2px 0; color: var(--body); }
+  .prior-cost .pc-line .v { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .prior-cost .pc-tot { display: flex; justify-content: space-between; gap: 10px; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--accent); font-weight: 800; }
+  .prior-cost .pc-more { margin-top: 7px; }
   .order-status { margin-top: 8px; font-size: 12.5px; line-height: 1.4; color: var(--accent-deep); }
   .order-status.err { color: #b02a1f; }
   .order-status:empty { display: none; }
@@ -525,6 +533,7 @@
           </div>
         </label>
         <div class="order-status" id="orderStatus"></div>
+        <div class="prior-cost" id="priorCost" hidden></div>
         <div class="order-flags" id="orderFlags" hidden></div>
         <label class="fld" style="margin-top:14px;">
           <span class="lab">Invoice Price £</span>
@@ -579,8 +588,6 @@
           <span class="lab">Courier</span>
           <div class="select-wrap"><select id="carriage">
             <option value="none">None / collection</option>
-            <option value="dpd">DPD — £15</option>
-            <option value="dx">DX — £30</option>
             <option value="manual">Other — enter price</option>
           </select></div>
         </label>
@@ -830,7 +837,17 @@
   var SKUS = CATALOG.skus || [];
 
   // ---------- Carriage ----------
-  var CARRIAGE = { dpd: { label: "DPD", price: 15 }, dx: { label: "DX", price: 30 } };
+  // Couriers charged PER PARCEL. The DPD surcharge services are the same carrier to awkward
+  // postcodes, priced separately by Michele. Order here is the order of the dropdown.
+  var CARRIAGE = {
+    dpd:     { label: "DPD",                  price: 15 },
+    dpdhigh: { label: "DPD Highlands",        price: 37.79 },
+    dpdsi:   { label: "DPD Scottish Islands", price: 56 },
+    dpdiow:  { label: "DPD Isle of Wight",    price: 40 },
+    dpdni:   { label: "DPD Northern Ireland", price: 26 },
+    dx:      { label: "DX",                   price: 30 }
+  };
+  var isCourier = function (k) { return !!CARRIAGE[k]; }; // i.e. not "none" / "manual"
 
   function basePrice(sizeKey) {
     var row = buildObj().grid[sizeKey];
@@ -922,6 +939,14 @@
     refreshDepth();
     refreshSupplierCode();
   }
+  function buildCarriage() {
+    var sel = $("carriage"), manual = sel.querySelector('option[value="manual"]');
+    Object.keys(CARRIAGE).forEach(function (k) {
+      var o = document.createElement("option");
+      o.value = k; o.textContent = CARRIAGE[k].label + " — " + money(CARRIAGE[k].price);
+      sel.insertBefore(o, manual); // couriers sit between None and Other
+    });
+  }
   function buildControls() {
     var sel = $("sku");
     sel.innerHTML = '<option value="" disabled selected hidden>Select foam recipe…</option>';
@@ -944,7 +969,7 @@
     $("carriage").addEventListener("change", function () {
       state.carriage = this.value;
       $("carriageManual").hidden = (this.value !== "manual");
-      $("carriageQtyField").hidden = (this.value !== "dpd" && this.value !== "dx"); // per-parcel couriers only
+      $("carriageQtyField").hidden = !isCourier(this.value); // per-parcel couriers only
       // pick up any value already sitting in the box (e.g. browser-restored after a refresh)
       if (this.value === "manual") state.carriageAmt = $("carriageAmt").value;
       render();
@@ -1116,7 +1141,7 @@
 
     // carriage
     var carrAmt = 0;
-    if (state.carriage === "dpd" || state.carriage === "dx") {
+    if (isCourier(state.carriage)) {
       // a multi-piece order goes as several parcels, each charged at the courier's rate
       var cq = Math.max(1, parseInt(state.carriageQty, 10) || 1);
       carrAmt = CARRIAGE[state.carriage].price * cq;
@@ -1251,7 +1276,7 @@
       ? fetch("/api/orders", { headers: ownerCode ? { "x-owner-code": ownerCode } : {} }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; })
       : Promise.resolve(loadLocal());
     return Promise.all([p, loadPending()]).then(function (v) {
-      ordersCache = v[0] || []; renderSaved(); renderPending();
+      ordersCache = v[0] || []; renderSaved(); renderPending(); renderPriorCosting();
     });
   }
 
@@ -1491,9 +1516,9 @@
 
   function carriageLabel() {
     var q = Math.max(1, parseInt(state.carriageQty, 10) || 1), x = q > 1 ? " × " + q : "";
-    if (state.carriage === "dpd" || state.carriage === "dx") {
+    if (isCourier(state.carriage)) {
       var c = CARRIAGE[state.carriage];
-      return c.label + x + " £" + (c.price * q).toFixed(0);
+      return c.label + x + " " + money(c.price * q);
     }
     if (state.carriage === "manual") { var m = parseFloat(state.carriageAmt) || 0; return m > 0 ? "Manual £" + m.toFixed(2) : "Manual"; }
     return "None";
@@ -1577,6 +1602,7 @@
     $("clearErr").hidden = true;
     editing = null; updateEditUi();
     $("orderNo").value = ""; $("orderNo").classList.remove("err");
+    renderPriorCosting();
     $("orderStatus").textContent = ""; $("orderStatus").className = "order-status";
     setDiagram(""); setOrderLink(""); setOrderFlags(null); currentCode = ""; currentCodeWatch = null; currentQuoted = null; codeDepthInches = null; depthRoundedFrom = null; updateQuoteHeader();
     $("agreed").value = "";
@@ -1866,6 +1892,7 @@
     setOrderFlags(d);  // quoted-price / awaiting-credit notifications from the order app
     currentQuoted = (d && d.quotedFlag && d.quotedPrice != null && d.quotedPrice !== "")
       ? { price: Number(d.quotedPrice), note: d.quotedNote || "" } : null; // bespoke agreed price → save without a recipe
+    renderPriorCosting();   // has this order already been costed and saved?
     refreshSupplierCode();  // show the code only when it isn't already covered by the auto-resolved recipe chip (or when it carries a watch-word flag)
     updateQuoteHeader();
     dirty = true;
@@ -1950,6 +1977,43 @@
       (flagged ? '<div class="oc-flag">⚠ Mentions ' + esc(watch) + ' — apply the ' + esc(watch.charAt(0).toUpperCase() + watch.slice(1)) + ' charge if required.</div>' : '');
     el.hidden = false;
   }
+  // Michele prices each order on this tool and saves it, then copies the figure onto her invoice.
+  // So when an order number is typed here, the costing she arrived at is already on file — show it,
+  // with the lines she picked, rather than making it a hunt through the saved-orders table.
+  function normOrderNo(v) { return String(v == null ? "" : v).replace(/\s+/g, "").replace(/^#/, "").toUpperCase(); }
+  function renderPriorCosting() {
+    var el = $("priorCost"); if (!el) return;
+    var want = normOrderNo($("orderNo").value);
+    // the gated supplier view has no calculated prices or breakdowns to show
+    if (!want || isLocked()) { el.hidden = true; el.innerHTML = ""; return; }
+    var hits = (ordersCache || []).filter(function (r) { return normOrderNo(r.order) === want; });
+    if (editing) hits = hits.filter(function (r) { return r.id !== editing.id; }); // don't echo the row being edited
+    if (!hits.length) { el.hidden = true; el.innerHTML = ""; return; }
+
+    el.innerHTML = hits.map(function (r) {
+      var i = ordersCache.indexOf(r);
+      var when = new Date(r.ts).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      var lines = (r.lines || []).map(function (l) {
+        return '<div class="pc-line"><span>' + esc(l.name) + (l.note ? ' <span style="color:var(--muted)">(' + esc(l.note) + ')</span>' : "") +
+          '</span><span class="v">' + (l.val == null ? "POA" : money(l.val)) + '</span></div>';
+      }).join("");
+      var inv = r.invoice ? " · invoice " + esc(String(r.invoice)) : "";
+      var agreed = (r.agreed != null && r.calc != null && Math.abs(priceDiff(r.agreed, r.calc)) >= 0.005)
+        ? '<div class="pc-line"><span>Invoiced</span><span class="v">' + money(r.agreed) + '</span></div>' : "";
+      return '<div class="pc-h">✓ Already costed ' + esc(when) + esc(inv) + '</div>' +
+        '<div class="pc-spec">' + esc(r.model) + ' · ' + esc(r.size) + ' · ' + esc(r.depth) +
+          (r.carriage && r.carriage !== "None" ? ' · ' + esc(r.carriage) : "") + '</div>' +
+        lines + agreed +
+        '<div class="pc-tot"><span>Calculated</span><span>' + (r.calc == null ? "POA" : money(r.calc)) + '</span></div>' +
+        (i >= 0 ? '<div class="pc-more"><button type="button" class="linkbtn" data-i="' + i + '">Open this costing</button></div>' : "");
+    }).join('<hr style="border:0;border-top:1px solid var(--accent);margin:10px 0">');
+
+    Array.prototype.slice.call(el.querySelectorAll("button[data-i]")).forEach(function (b) {
+      b.addEventListener("click", function () { openDetail(parseInt(b.dataset.i, 10)); });
+    });
+    el.hidden = false;
+  }
+
   function updateQuoteHeader() {
     var o = $("orderNo").value.trim();
     $("qOrder").textContent = o ? "Order " + o : "";
@@ -2076,7 +2140,7 @@
     });
 
     editing = { id: r.id, ts: r.ts, order: r.order };
-    updateEditUi(); updateQuoteHeader(); refreshSupplierCode();
+    updateEditUi(); updateQuoteHeader(); refreshSupplierCode(); renderPriorCosting();
     render(); updateBatchNote();
     dirty = false;
 
@@ -2299,6 +2363,7 @@
   }
   // Boxes is a Mattressshire invoice line — hide the field on other calculators (Southern)
   if (CATALOG.key !== "mattressshire" && CATALOG.key !== "combined") { var br = $("boxesRow"); if (br) br.hidden = true; }
+  buildCarriage();
   buildControls();
   buildExtras();
   initDnD();
@@ -2326,7 +2391,7 @@
   $("exportBtn").addEventListener("click", exportCSV);
   $("wipeBtn").addEventListener("click", wipeSaved);
   $("ownerBtn").addEventListener("click", ownerToggle);
-  $("orderNo").addEventListener("input", function () { this.classList.remove("err"); updateQuoteHeader(); });
+  $("orderNo").addEventListener("input", function () { this.classList.remove("err"); updateQuoteHeader(); renderPriorCosting(); });
   $("detailBackdrop").addEventListener("click", closeDetail);
   $("creditBackdrop").addEventListener("click", closeCreditModal);
   $("creditCancel").addEventListener("click", closeCreditModal);
