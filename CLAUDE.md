@@ -131,7 +131,7 @@ technical tasks.**
   *"Open the service in Railway, click Deployments, open the failed one, and
   paste me the red error text."* Then carry on from what he pastes.
 - **If a job can't be finished from here, say so plainly** and say what the
-  alternative is — usually "this one needs doing from the office PC."
+  alternative is — usually "this one needs doing from the home PC."
 
 Never leave him guessing what to do next. One instruction at a time, in plain
 words, with no jargon.
