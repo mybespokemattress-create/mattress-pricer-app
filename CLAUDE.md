@@ -112,3 +112,26 @@ through `/api/pricing/lookup` as `widthA` / `lengthB`.
 **Durable knowledge about this project goes in this file and gets committed** —
 not into machine-local memory, which exists on one PC and never reaches a
 Claude Code web session.
+
+---
+
+## Angelo is not a coder — keep the work on your side
+
+He owns and runs the business this software serves. He is not going to read a
+stack trace, run a terminal command, or edit config by hand. **Don't hand him
+technical tasks.**
+
+- **Verify a deploy by fetching the public URL** — `/api/health`, or the page
+  itself. That confirms a change is live and needs no Railway access.
+- **A web session has no Railway access, and should never ask for a Railway
+  token.** That token can delete services, read every secret and change
+  production; it does not belong in a throwaway cloud machine.
+- **If something genuinely needs Railway** — a failed build's log, or an
+  environment variable — give him one plain sentence of what to copy, e.g.
+  *"Open the service in Railway, click Deployments, open the failed one, and
+  paste me the red error text."* Then carry on from what he pastes.
+- **If a job can't be finished from here, say so plainly** and say what the
+  alternative is — usually "this one needs doing from the office PC."
+
+Never leave him guessing what to do next. One instruction at a time, in plain
+words, with no jargon.
