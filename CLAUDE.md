@@ -16,12 +16,16 @@ Node + Express + Postgres. `server.js` is the server and API (`/api/orders`),
 - Keeping copies in step is Claude's job, not the user's. The GitHub repo
   (mybespokemattress-create/mattress-pricer-app, branch `main`) is the master
   copy; the user works from several machines (local PC and cloud sessions).
-  - At the START of every session, before reading or editing anything:
-    `git fetch` and `git pull`. If there are uncommitted local changes, tell
-    the user what they are before pulling; never discard them.
-  - At the END of every piece of work: commit with a clear message and
-    `git push`, then confirm to the user that GitHub is up to date.
-  - Never leave work unpushed at the end of a session.
+  - The user keeps ONE long-lived chat per project and never closes it, so
+    "start of session" is not enough. Before EVERY new task or request,
+    before reading or editing anything: `git fetch` and `git pull`
+    (another machine may have pushed since the last task). If there are
+    uncommitted local changes, tell the user what they are before pulling;
+    never discard them.
+  - At the END of every task: commit with a clear message and `git push`,
+    then confirm to the user that GitHub is up to date.
+  - Never leave work unpushed between tasks: cloud containers can be
+    reclaimed when idle, and anything unpushed is lost.
 
 ## One deployment per supplier — on purpose
 
