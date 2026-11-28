@@ -11,6 +11,18 @@ against what the supplier actually **invoiced**.
 Node + Express + Postgres. `server.js` is the server and API (`/api/orders`),
 `public/index.html` is the calculator itself, `catalog.js` holds the price data.
 
+## How to work on this
+
+- Keeping copies in step is Claude's job, not the user's. The GitHub repo
+  (mybespokemattress-create/mattress-pricer-app, branch `main`) is the master
+  copy; the user works from several machines (local PC and cloud sessions).
+  - At the START of every session, before reading or editing anything:
+    `git fetch` and `git pull`. If there are uncommitted local changes, tell
+    the user what they are before pulling; never discard them.
+  - At the END of every piece of work: commit with a clear message and
+    `git push`, then confirm to the user that GitHub is up to date.
+  - Never leave work unpushed at the end of a session.
+
 ## One deployment per supplier — on purpose
 
 `server.js` injects **one** supplier's catalogue into the page, chosen by the
