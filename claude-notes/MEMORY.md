@@ -1,0 +1,2 @@
+- [Post-order extras go in Miscellaneous](post-order-extras-via-miscellaneous.md) — record agreed after-the-fact work as a Miscellaneous line, don't override Calculated.
+- [Catalogue prices are FINAL prices](catalog-prices-are-final-prices.md) — a flat offset above the foam-only sheet is correct: cover, layers and upgrades are already in.

@@ -135,3 +135,7 @@ technical tasks.**
 
 Never leave him guessing what to do next. One instruction at a time, in plain
 words, with no jargon.
+
+## Claude's notes
+
+Claude's notes about this project are in `claude-notes/` (start with `claude-notes/MEMORY.md`). They were copied from the PC on 2026-11-29 so cloud sessions have them. In a cloud session, read and edit them there, and commit changes with the rest of the work. They describe where keys live but must never contain key values.
