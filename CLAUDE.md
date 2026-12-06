@@ -7,6 +7,8 @@ against what the supplier actually **invoiced**.
 **Repo:** private, `mybespokemattress-create/mattress-pricer-app`
 **Local folder:** `Mattress Invoice Calculator` (the names differ — same thing)
 **Runs on:** Railway, project **ideal-strength**
+**Live URL (Southern):** https://mattress-pricer-app-production.up.railway.app/ — the
+`mattress-pricer-production…` address in DEPLOY.md is dead ("Application not found").
 
 Node + Express + Postgres. `server.js` is the server and API (`/api/orders`),
 `public/index.html` is the calculator itself, `catalog.js` holds the price data.
@@ -79,6 +81,22 @@ changes, the FINAL block moves and `catalog.js` must be updated by hand.
 
 **Unresolved:** the Reflex sheet heads the white foam **30/125** while the app
 and the Peach section say **30/130**.
+
+## Who can do what (Southern)
+
+Southern is gated by an owner code. Supplier and owner use the **same URL**; the page starts locked and
+the owner code unlocks the reconciliation features.
+
+- **Locked (supplier):** can save orders, see invoiced prices, and **delete a whole invoice**
+  (`POST /api/invoices/delete`, added 6 Dec 2026 at Angelo's request so whoever double-enters can clear it).
+  Cannot see calculated prices, differences, breakdowns or the "Already costed" box; cannot delete single orders.
+- **Every saved order records `saved_by`** (`owner` / `supplier`), set by the server from the owner code
+  — never from the request body. Orders saved before 6 Dec 2026 have it blank.
+- "Already costed <date>" is the date the order was **saved into the calculator**, not the invoice date.
+
+Duplicated lines on an invoice almost always mean the same order was saved twice: pressing Save again
+creates a new row rather than updating. To change a saved order, use **Open this costing → load it into
+the calculator**, which updates the existing row.
 
 ## When an invoice is higher than the calculated price
 
