@@ -306,7 +306,10 @@
   /* supplier (locked) view: withhold the reconciliation columns + hide delete controls */
   .owner-locked .col-calc, .owner-locked .col-diff { display: none; }
   .owner-locked .srow { cursor: default; }
-  .owner-locked .rowdel, .owner-locked .rowmail, .owner-locked #wipeBtn { display: none; }
+  .owner-locked .rowdel, .owner-locked .rowmail, .owner-locked #wipeBtn, .owner-locked .invdel { display: none; }
+  .invdel { float: right; cursor: pointer; color: var(--muted); border: 1px solid var(--line-strong); background: var(--panel); border-radius: 8px; font-size: 12px; font-weight: 700; padding: 2px 10px; }
+  .invdel:hover { color: #fff; background: #c0392b; border-color: #c0392b; }
+  .invdel:disabled { opacity: .6; cursor: wait; }
   .lockbtn.unlocked { border-color: var(--accent); color: var(--accent-deep); }
   .delta.pos { color: #c0392b; font-weight: 700; }
   .delta.neg { color: var(--good); font-weight: 700; }
@@ -1743,6 +1746,7 @@
       var header = '<tr class="grouphead" data-grp="' + gi + '"><td colspan="8">' +
         '<span class="gh-caret">▸</span><span class="gh-inv">Invoice ' + esc(g.invoice) + '</span> ' +
         '<span class="gh-meta">· ' + n + (n === 1 ? ' item' : ' items') + totalBit + '</span>' + flag + winChip +
+        (isLocked() ? '' : '<button type="button" class="invdel" data-grp="' + gi + '" title="Delete every order on this invoice">🗑 Delete invoice</button>') +
         '</td></tr>';
       return header + members;
     }).join("");
@@ -1754,6 +1758,36 @@
         h.querySelector(".gh-caret").textContent = open ? "▾" : "▸";
         Array.prototype.slice.call($("savedBody").querySelectorAll('tr.memberrow[data-grp="' + h.dataset.grp + '"]'))
           .forEach(function (m) { m.hidden = !open; });
+      });
+    });
+    // delete a whole invoice (every order saved under it) — e.g. to clear out duplicates and start again
+    Array.prototype.slice.call($("savedBody").querySelectorAll(".invdel")).forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.stopPropagation(); // don't expand/collapse the group
+        var g = groups[parseInt(b.dataset.grp, 10)]; if (!g || g.invoice == null) return;
+        var n = g.items.length;
+        if (!window.confirm("Delete invoice " + g.invoice + " and all " + n + " order" + (n === 1 ? "" : "s") +
+          " saved under it?\n\nThis can't be undone.")) return;
+        b.disabled = true; b.textContent = "Deleting…";
+        var done;
+        if (apiOn) {
+          var hdrs = ownerCode ? { "x-owner-code": ownerCode } : {};
+          done = Promise.all(g.items.map(function (it) {
+            if (it.r.id == null) return true;
+            return fetch("/api/orders/" + it.r.id, { method: "DELETE", headers: hdrs })
+              .then(function (r) { return r.ok; }).catch(function () { return false; });
+          }));
+        } else {
+          var key = invKey(g.invoice);
+          saveLocal(loadLocal().filter(function (r) { return invKey(r.invoice) !== key; }));
+          done = Promise.resolve([true]);
+        }
+        done.then(function (oks) {
+          var failed = oks.filter(function (ok) { return !ok; }).length;
+          return refreshOrders().then(function () {
+            if (failed) window.alert(failed + " of " + n + " orders couldn't be deleted — please try again.");
+          });
+        });
       });
     });
     Array.prototype.slice.call($("savedBody").querySelectorAll(".rowmail")).forEach(function (b) {
