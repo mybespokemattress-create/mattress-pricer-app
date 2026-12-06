@@ -87,6 +87,10 @@ async function initDb() {
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS invoice TEXT`);
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS invoice_total NUMERIC`);
   await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS box_qty NUMERIC`);
+  // Who saved the order: 'owner' (saved with the owner code unlocked) or 'supplier' (saved from the
+  // locked page). Decided by the server from the owner code, never taken from the request body.
+  // NULL on orders saved before this was added, and on deployments with no owner code.
+  await pool.query(`ALTER TABLE orders ADD COLUMN IF NOT EXISTS saved_by TEXT`);
   // A credit the supplier has agreed but not yet issued. The ORDER APP owns credits (its Credit due
   // banner is the chase list); these two columns are only so the invoice summary can show what's
   // still owed on an invoice without calling across for every row.
@@ -137,7 +141,7 @@ app.get("/api/orders", async (req, res) => {
     let where = "", params = [];
     if (SUPPLIER !== "combined") { where = "WHERE supplier = $1"; params = [SUPPLIER]; }
     const { rows } = await pool.query(
-      `SELECT id, order_no AS "order", created_at AS ts, model, size, depth, calc, agreed, carriage, lines, diagram, supplier, invoice, invoice_total AS "invoiceTotal", box_qty AS "boxQty", credit_amount AS "creditAmount", credit_note AS "creditNote"
+      `SELECT id, order_no AS "order", created_at AS ts, model, size, depth, calc, agreed, carriage, lines, diagram, supplier, invoice, invoice_total AS "invoiceTotal", box_qty AS "boxQty", credit_amount AS "creditAmount", credit_note AS "creditNote", saved_by AS "savedBy"
          FROM orders ${where} ORDER BY created_at DESC LIMIT 2000`, params
     );
     const gated = OWNER_CODE && req.get("x-owner-code") !== OWNER_CODE;
@@ -153,15 +157,16 @@ app.post("/api/orders", async (req, res) => {
   if (!b.order) return res.status(400).json({ error: "order number required" });
   try {
     const { rows } = await pool.query(
-      `INSERT INTO orders (order_no, model, size, depth, calc, agreed, carriage, lines, diagram, supplier, invoice, invoice_total, box_qty)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+      `INSERT INTO orders (order_no, model, size, depth, calc, agreed, carriage, lines, diagram, supplier, invoice, invoice_total, box_qty, saved_by)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id`,
       [b.order, b.model || null, b.size || null, b.depth || null,
        b.calc == null ? null : b.calc, b.agreed == null ? null : b.agreed,
        b.carriage || null, JSON.stringify(b.lines || []), b.diagram || null,
        SUPPLIER,  // tag with THIS deployment's supplier so each calculator lists only its own
        b.invoice || null,
        (b.invoiceTotal == null || b.invoiceTotal === "") ? null : b.invoiceTotal,
-       (b.boxQty == null || b.boxQty === "") ? null : b.boxQty]
+       (b.boxQty == null || b.boxQty === "") ? null : b.boxQty,
+       OWNER_CODE ? (req.get("x-owner-code") === OWNER_CODE ? "owner" : "supplier") : null]
     );
     res.json({ ok: true, id: rows[0].id });
   } catch (e) { console.error(e); res.status(500).json({ error: "save failed" }); }

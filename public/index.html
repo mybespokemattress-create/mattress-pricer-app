@@ -1260,6 +1260,7 @@
   // cleanInvoice is what gets saved and shown; invKey is what two numbers are compared by, so "42452",
   // " 42452", "42452\u200b" and "inv-9" / "INV-9" all land in the same invoice.
   function cleanInvoice(v) { return String(v == null ? "" : v).replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").trim(); }
+  function savedByText(r) { return r.savedBy === "owner" ? "by you" : r.savedBy === "supplier" ? "by the supplier" : ""; }
   function invKey(v) { return cleanInvoice(v).replace(/\s+/g, "").toUpperCase(); }
   function flash(btn, msg) { var old = btn.dataset.label || btn.textContent; btn.dataset.label = old; btn.textContent = msg; setTimeout(function () { btn.textContent = old; }, 1500); }
 
@@ -1581,7 +1582,7 @@
           })();
     } else {
       save = apiOn
-        ? fetch("/api/orders", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(rec) }).then(function (r) { if (!r.ok) throw 0; })
+        ? fetch("/api/orders", { method: "POST", headers: ownerCode ? { "Content-Type": "application/json", "x-owner-code": ownerCode } : { "Content-Type": "application/json" }, body: JSON.stringify(rec) }).then(function (r) { if (!r.ok) throw 0; })
         : (function () { var a = loadLocal(); a.unshift(rec); saveLocal(a); return Promise.resolve(); })();
     }
     save.then(function () {
@@ -1812,11 +1813,11 @@
 
   function exportCSV() {
     var arr = ordersCache; if (!arr.length) return;
-    var rows = [["Order", "Invoice #", "Invoice total", "Boxes", "Saved", "Product", "Size", "Depth", "Carriage", "Calculated", "Invoiced", "Difference", "Match", "Line items"]];
+    var rows = [["Order", "Invoice #", "Invoice total", "Boxes", "Saved", "Saved by", "Product", "Size", "Depth", "Carriage", "Calculated", "Invoiced", "Difference", "Match", "Line items"]];
     arr.forEach(function (r) {
       var items = (r.lines || []).map(function (l) { return l.name + (l.note ? " (" + l.note + ")" : "") + " = " + (l.val == null ? "POA" : l.val); }).join(" | ");
       var match = (r.calc != null && r.agreed != null) ? (Math.abs(priceDiff(r.agreed, r.calc)) < 0.005 ? "MATCH" : "MISMATCH") : "";
-      rows.push([r.order, r.invoice || "", r.invoiceTotal == null ? "" : r.invoiceTotal, r.boxQty == null ? "" : r.boxQty, new Date(r.ts).toLocaleString(), r.model, r.size, r.depth, r.carriage || "",
+      rows.push([r.order, r.invoice || "", r.invoiceTotal == null ? "" : r.invoiceTotal, r.boxQty == null ? "" : r.boxQty, new Date(r.ts).toLocaleString("en-GB"), r.savedBy === "owner" ? "Owner" : r.savedBy === "supplier" ? "Supplier" : "", r.model, r.size, r.depth, r.carriage || "",
         r.calc == null ? "POA" : r.calc, r.agreed == null ? "" : r.agreed,
         (r.calc != null && r.agreed != null) ? (Number(r.agreed) - Number(r.calc)) : "", match, items]);
     });
@@ -2021,7 +2022,8 @@
 
     el.innerHTML = hits.map(function (r) {
       var i = ordersCache.indexOf(r);
-      var when = new Date(r.ts).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+      var when = new Date(r.ts).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) +
+        (savedByText(r) ? " " + savedByText(r) : "");
       var lines = (r.lines || []).map(function (l) {
         return '<div class="pc-line"><span>' + esc(l.name) + (l.note ? ' <span style="color:var(--muted)">(' + esc(l.note) + ')</span>' : "") +
           '</span><span class="v">' + (l.val == null ? "POA" : money(l.val)) + '</span></div>';
@@ -2051,7 +2053,8 @@
   // saved-order detail card
   function openDetail(i) {
     var r = ordersCache[i]; if (!r) return;
-    var when = new Date(r.ts).toLocaleString();
+    var when = new Date(r.ts).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) +
+      (savedByText(r) ? " " + savedByText(r) : "");
     var linesHtml = (r.lines || []).map(function (l) {
       return '<div class="dm-line"><span class="n">' + esc(l.name) + (l.note ? ' <small style="color:var(--muted)">(' + esc(l.note) + ')</small>' : '') + '</span><span class="v">' + (l.val == null ? 'POA' : money(l.val)) + '</span></div>';
     }).join("");
