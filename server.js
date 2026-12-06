@@ -175,6 +175,25 @@ app.delete("/api/orders/:id", async (req, res) => {
   catch (e) { console.error(e); res.status(500).json({ error: "delete failed" }); }
 });
 
+// delete a whole invoice: every order saved under that invoice number (matched the way the page groups
+// them — spaces, case and stray zero-width characters ignored). Open to the supplier as well as the owner,
+// so whoever entered an invoice twice can clear it and start again. Only ever touches this deployment's
+// own supplier's orders, and never orders with no invoice number.
+function invKey(v) { return String(v == null ? "" : v).replace(/[\u200B-\u200D\u2060\uFEFF]/g, "").replace(/\s+/g, "").toUpperCase(); }
+app.post("/api/invoices/delete", async (req, res) => {
+  if (!pool) return res.status(503).json({ error: "no database" });
+  const key = invKey((req.body || {}).invoice);
+  if (!key) return res.status(400).json({ error: "invoice number required" });
+  try {
+    let where = "invoice IS NOT NULL", params = [];
+    if (SUPPLIER !== "combined") { where += " AND supplier = $1"; params = [SUPPLIER]; }
+    const { rows } = await pool.query(`SELECT id, invoice FROM orders WHERE ${where}`, params);
+    const ids = rows.filter((r) => invKey(r.invoice) === key).map((r) => r.id);
+    if (ids.length) await pool.query("DELETE FROM orders WHERE id = ANY($1::int[])", [ids]);
+    res.json({ ok: true, deleted: ids.length });
+  } catch (e) { console.error(e); res.status(500).json({ error: "delete failed" }); }
+});
+
 // re-save an order that was loaded back into the calculator and changed there. Replaces everything the
 // form produces (recipe, size, depth, lines, prices, invoice fields) but keeps the row's id, supplier and
 // created_at, so it stays where it was in the log rather than appearing as a new order. Owner-gated like DELETE.

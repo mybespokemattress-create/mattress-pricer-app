@@ -306,7 +306,7 @@
   /* supplier (locked) view: withhold the reconciliation columns + hide delete controls */
   .owner-locked .col-calc, .owner-locked .col-diff { display: none; }
   .owner-locked .srow { cursor: default; }
-  .owner-locked .rowdel, .owner-locked .rowmail, .owner-locked #wipeBtn, .owner-locked .invdel { display: none; }
+  .owner-locked .rowdel, .owner-locked .rowmail, .owner-locked #wipeBtn { display: none; }
   .invdel { float: right; cursor: pointer; color: var(--muted); border: 1px solid var(--line-strong); background: var(--panel); border-radius: 8px; font-size: 12px; font-weight: 700; padding: 2px 10px; }
   .invdel:hover { color: #fff; background: #c0392b; border-color: #c0392b; }
   .invdel:disabled { opacity: .6; cursor: wait; }
@@ -1746,7 +1746,7 @@
       var header = '<tr class="grouphead" data-grp="' + gi + '"><td colspan="8">' +
         '<span class="gh-caret">▸</span><span class="gh-inv">Invoice ' + esc(g.invoice) + '</span> ' +
         '<span class="gh-meta">· ' + n + (n === 1 ? ' item' : ' items') + totalBit + '</span>' + flag + winChip +
-        (isLocked() ? '' : '<button type="button" class="invdel" data-grp="' + gi + '" title="Delete every order on this invoice">🗑 Delete invoice</button>') +
+        ('<button type="button" class="invdel" data-grp="' + gi + '" title="Delete every order on this invoice">🗑 Delete invoice</button>') +
         '</td></tr>';
       return header + members;
     }).join("");
@@ -1771,21 +1771,16 @@
         b.disabled = true; b.textContent = "Deleting…";
         var done;
         if (apiOn) {
-          var hdrs = ownerCode ? { "x-owner-code": ownerCode } : {};
-          done = Promise.all(g.items.map(function (it) {
-            if (it.r.id == null) return true;
-            return fetch("/api/orders/" + it.r.id, { method: "DELETE", headers: hdrs })
-              .then(function (r) { return r.ok; }).catch(function () { return false; });
-          }));
+          done = fetch("/api/invoices/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ invoice: g.invoice }) })
+            .then(function (r) { return r.ok; }).catch(function () { return false; });
         } else {
           var key = invKey(g.invoice);
           saveLocal(loadLocal().filter(function (r) { return invKey(r.invoice) !== key; }));
-          done = Promise.resolve([true]);
+          done = Promise.resolve(true);
         }
-        done.then(function (oks) {
-          var failed = oks.filter(function (ok) { return !ok; }).length;
+        done.then(function (ok) {
           return refreshOrders().then(function () {
-            if (failed) window.alert(failed + " of " + n + " orders couldn't be deleted — please try again.");
+            if (!ok) window.alert("Invoice " + g.invoice + " couldn't be deleted — please try again.");
           });
         });
       });
