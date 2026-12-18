@@ -82,6 +82,22 @@ changes, the FINAL block moves and `catalog.js` must be updated by hand.
 **Unresolved:** the Reflex sheet heads the white foam **30/125** while the app
 and the Peach section say **30/130**.
 
+## New ranges coming (names only — announced 18 Dec 2026)
+
+Specs (depths, firmness, factory codes, prices) are **not decided**. Don't add anything to `catalog.js`
+until Angelo sends them.
+
+| Range | Supplier | Name the calculator must use (= order app SKU code) | Topper, if any |
+|---|---|---|---|
+| Wayfarer | Southern | `Wayfarer` (already live in the order app) | `WayfarerT` |
+| Signature | Southern | `Signature` | `SignatureT` |
+| Sovereign 4000 (pocket spring) | Mattressshire | `Sovereign` — renamed from "Imperial Sovereign" | `SovereignT` |
+
+When specs arrive: add a SKU per range to `SOUTHERN_SKUS` / `MATTRESSSHIRE_SKUS` with `name` exactly as
+above (the order app's foam name is matched to it whole, case-insensitive), its builds, depths and
+four-size price grid (FINAL PRICE block), and a `codeMatch` per build taken from the new factory codes.
+Until then an order for one of these simply doesn't auto-fill the recipe.
+
 ## Who can do what (Southern)
 
 Southern is gated by an owner code. Supplier and owner use the **same URL**; the page starts locked and
